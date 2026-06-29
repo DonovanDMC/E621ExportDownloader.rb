@@ -8,11 +8,21 @@ Rake::TestTask.new(:test) do |t|
   t.pattern = "test/**/*_test.rb"
 end
 
-namespace(:test) do
-  desc("Test Zeitwerk Auto-Importing")
-  task(:zeitwerk) do
-    exec(%(bundle exec ruby -e "require 'e621_export_downloader'; Zeitwerk::Loader.eager_load_all"))
-  end
+desc("Test Zeitwerk Auto-Importing")
+task(:zeitwerk) do
+  ruby(%(-e "require 'e621_export_downloader'; Zeitwerk::Loader.eager_load_all"))
 end
 
-task(default: :rubocop)
+desc("Run all tests")
+task(:all) do
+  puts("=== rubocop ===")
+  sh("bundle exec rubocop")
+  puts("=== zeitwerk ===")
+  sh("bundle exec rake zeitwerk")
+  puts("=== test ===")
+  sh("bundle exec rake test")
+  puts("=== srb ===")
+  sh("bundle exec srb tc")
+end
+
+task(default: :all)
