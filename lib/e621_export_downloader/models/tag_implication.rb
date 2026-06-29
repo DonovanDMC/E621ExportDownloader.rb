@@ -18,8 +18,8 @@ module E621ExportDownloader
       sig { returns(T.nilable(DateTime)) }
       attr_reader(:created_at)
 
-      # sig { returns(T.nilable(Integer)) }
-      # attr_reader(:creator_id)
+      sig { returns(T.nilable(Integer)) }
+      attr_reader(:creator_id)
 
       sig { returns(T::Array[String]) }
       attr_reader(:descendant_names)
@@ -58,7 +58,7 @@ module E621ExportDownloader
         @approver_id     = T.let(T.must(record["approver_id"]).empty? ? nil : record["approver_id"].to_i, T.nilable(Integer))
         @consequent_name = T.let(T.must(record["consequent_name"]), String)
         @created_at      = T.let(T.must(record["created_at"]).empty? ? nil : DateTime.parse(record["created_at"]), T.nilable(DateTime))
-        # @creator_id      = T.let(T.must(record["creator_id"]).empty? ? nil : record["creator_id"].to_i, T.nilable(Integer))
+        @creator_id      = T.let(T.must(record["creator_id"]).empty? ? nil : record["creator_id"].to_i, T.nilable(Integer))
         inner            = T.must(T.must(record["descendant_names"])[1..-2])
         @descendant_names = T.let(inner.empty? ? [] : inner.split(","), T::Array[String])
         @down_votes      = T.let(record["down_votes"].to_i, Integer)
@@ -79,7 +79,7 @@ module E621ExportDownloader
           approver_id:      @approver_id,
           consequent_name:  @consequent_name,
           created_at:       @created_at,
-          # creator_id:       @creator_id,
+          creator_id:       @creator_id,
           descendant_names: @descendant_names,
           down_votes:       @down_votes,
           forum_post_id:    @forum_post_id,

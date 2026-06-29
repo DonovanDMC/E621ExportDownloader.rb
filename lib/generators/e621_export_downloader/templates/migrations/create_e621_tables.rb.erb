@@ -136,6 +136,7 @@ class CreateE621Tables < ActiveRecord::Migration<%= migration_version %>
       t.integer(:down_votes, null: false)
       t.integer(:meh_votes, null: false)
       t.integer(:up_votes, null: false)
+      t.integer(:creator_id, null: false)
     end
 
     create_table(<%= table_ref("tag_implications") %>, id: :bigint, default: nil, force: :cascade) do |t|
@@ -152,6 +153,7 @@ class CreateE621Tables < ActiveRecord::Migration<%= migration_version %>
       t.integer(:down_votes, null: false)
       t.integer(:meh_votes, null: false)
       t.integer(:up_votes, null: false)
+      t.integer(:creator_id, null: false)
     end
 
     create_table(<%= table_ref("tags") %>, id: :bigint, default: nil, force: :cascade) do |t|
