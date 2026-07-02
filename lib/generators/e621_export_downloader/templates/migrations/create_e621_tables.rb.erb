@@ -68,7 +68,7 @@ class CreateE621Tables < ActiveRecord::Migration<%= migration_version %>
       t.boolean(:is_pending, null: false)
       t.boolean(:is_rating_locked, null: false)
       t.boolean(:is_status_locked, null: false)
-      t.text(:locked_tags, null: false)
+      t.text(:locked_tags)
       t.string(:md5, null: false)
       t.bigint(:parent_id)
       t.string(:rating, null: false)
