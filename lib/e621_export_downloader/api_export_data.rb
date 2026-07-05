@@ -3,9 +3,10 @@
 
 module E621ExportDownloader
   class APIExportData < T::Struct
+    const(:name, Types)
     const(:file_name, String)
     const(:file_size, Integer)
-    const(:name, Types)
+    const(:checksum, String)
     const(:updated_at, String)
     const(:url, String)
   end

@@ -23,12 +23,13 @@ client = E621ExportDownloader::Client.new
 
 # configure options after creation
 client.config do |c|
-  c.cache = true  # keep export files after reading, defaults to false
+  c.cache = true              # keep export files after reading, defaults to false
+  c.validate_checksum = true  # verify the downloaded file against the API-provided checksum, defaults to false
 end
 
 # or pass an Options struct directly
 client = E621ExportDownloader::Client.new(
-  E621ExportDownloader::Client::Options.new(cache: true)
+  E621ExportDownloader::Client::Options.new(cache: true, validate_checksum: true)
 )
 
 # get the export for a type — resolves the latest available export from the e621 API
@@ -39,10 +40,10 @@ export = client.get("posts")
 deferred = client.get_deferred("posts")
 
 # get raw metadata for all exports from the e621 API
-# returns an Array of E621ExportDownloader::APIExportData: { file_name, file_size, name, updated_at, url }
+# returns an Array of E621ExportDownloader::APIExportData: { file_name, file_size, name, checksum, updated_at, url }
 data = client.get_data
 
-# access the metadata for this specific export: { file_name, file_size, name, updated_at, url }
+# access the metadata for this specific export: { file_name, file_size, name, checksum, updated_at, url }
 export.data
 
 # check if the export exists
@@ -50,6 +51,7 @@ exists = export.exists?
 
 # download the export, returns the file path — not required before reading
 # if you move or remove the file do not reuse the export object
+# raises ResolveError if validate_checksum is enabled and the downloaded file's checksum does not match the API
 file = export.download
 
 # delete the downloaded file, if it exists

@@ -38,6 +38,7 @@ module E621ExportDownloader
       end
 
       const(:cache, T::Boolean, default: false)
+      const(:validate_checksum, T::Boolean, default: false)
       const(:parsers, Parsers, default: Parsers.defaults)
     end
   end

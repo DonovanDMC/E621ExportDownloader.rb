@@ -2,6 +2,10 @@
 # typed: strict
 
 require("csv")
+require("date")
+require("digest")
+require("fileutils")
+require("zlib")
 
 module E621ExportDownloader
   class Export
@@ -51,11 +55,13 @@ module E621ExportDownloader
       client.debug("downloading export", header: ["export:#{type.serialize}"])
 
       FileUtils.mkdir_p(Constants::TEMP_DIR)
+      digest = T.let(client.options.validate_checksum ? Digest::MD5.new : nil, T.nilable(Digest::MD5))
       File.open(file_path, "wb") do |file|
         inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 16)
 
         res = client.connection.get(data.url) do |req|
           req.options.on_data = proc do |chunk, received|
+            digest&.update(chunk)
             decompressed = inflater.inflate(chunk)
             file.write(decompressed) if decompressed && !decompressed.empty?
             block.call(received, data.file_size) if block
@@ -68,6 +74,10 @@ module E621ExportDownloader
 
         unless res.success?
           raise(ResolveError, "Failed to download export #{type.serialize}: #{res.status} #{res.reason_phrase}")
+        end
+
+        if digest && digest.hexdigest != data.checksum
+          raise(ResolveError, "Checksum mismatch for export #{type.serialize}")
         end
       rescue # rubocop:disable Style/RescueStandardError
         FileUtils.rm_f(file_path)

@@ -21,7 +21,9 @@ module E621ExportDownloader
 
     sig { params(block: T.proc.params(arg0: Options::Builder).void).void }
     def config(&block)
-      block.call(Options::Builder.new(@options))
+      builder = Options::Builder.new(@options)
+      block.call(builder)
+      @options = Options.new(cache: builder.cache, validate_checksum: builder.validate_checksum, parsers: builder.parsers)
     end
 
     sig { returns(Faraday::Connection) }
@@ -61,9 +63,10 @@ module E621ExportDownloader
       data = JSON.parse(T.unsafe(res).body)
       result = T.let(data.map do |d|
         APIExportData.new(
+          name:       Types.deserialize(d["name"]),
           file_name:  d["file_name"],
           file_size:  d["file_size"].to_i,
-          name:       Types.deserialize(d["name"]),
+          checksum:   d["checksum"],
           updated_at: d["updated_at"],
           url:        d["url"],
         )

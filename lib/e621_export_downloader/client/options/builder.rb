@@ -10,13 +10,17 @@ module E621ExportDownloader
         sig { returns(T::Boolean) }
         attr_accessor(:cache)
 
+        sig { returns(T::Boolean) }
+        attr_accessor(:validate_checksum)
+
         sig { params(parsers: Options::Parsers).returns(Options::Parsers) }
         attr_writer(:parsers)
 
         sig { params(defaults: Options).void }
         def initialize(defaults = Options.new)
-          @cache = T.let(defaults.cache, T::Boolean)
-          @parsers = T.let(defaults.parsers, Options::Parsers)
+          @cache             = T.let(defaults.cache, T::Boolean)
+          @validate_checksum = T.let(defaults.validate_checksum, T::Boolean)
+          @parsers           = T.let(defaults.parsers, Options::Parsers)
         end
 
         sig { params(block: T.nilable(T.proc.params(arg0: Builder::Parsers).void)).returns(Options::Parsers) }
