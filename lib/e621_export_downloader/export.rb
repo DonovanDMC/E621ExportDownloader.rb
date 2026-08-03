@@ -55,7 +55,7 @@ module E621ExportDownloader
       client.debug("downloading export", header: ["export:#{type.serialize}"])
 
       FileUtils.mkdir_p(Constants::TEMP_DIR)
-      digest = T.let(client.options.validate_checksum ? Digest::MD5.new : nil, T.nilable(Digest::MD5))
+      digest = T.let(client.options.validate_checksum ? Digest::SHA256.new : nil, T.nilable(Digest::SHA256))
       File.open(file_path, "wb") do |file|
         inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 16)
 

@@ -39,7 +39,7 @@ class ExportChecksumTest < Minitest::Test
   def setup
     @csv_content = "id,name\n1,foo\n"
     @compressed = Zlib.gzip(@csv_content)
-    @checksum = Digest::MD5.hexdigest(@compressed)
+    @checksum = Digest::SHA256.hexdigest(@compressed)
     # split across chunks to exercise streaming, matching how a real download arrives
     midpoint = @compressed.bytesize / 2
     @chunks = [@compressed.byteslice(0, midpoint), @compressed.byteslice(midpoint..)]
@@ -79,14 +79,14 @@ class ExportChecksumTest < Minitest::Test
   end
 
   def test_download_raises_and_removes_the_file_when_checksum_does_not_match
-    export = build_export(checksum: "0" * 32, validate_checksum: true)
+    export = build_export(checksum: "0" * 64, validate_checksum: true)
     error = assert_raises(E621ExportDownloader::ResolveError) { export.download }
     assert_match(/Checksum mismatch/, error.message)
     assert_empty(Dir.children(E621ExportDownloader::Constants::TEMP_DIR))
   end
 
   def test_download_ignores_checksum_mismatch_when_validation_is_disabled
-    export = build_export(checksum: "0" * 32, validate_checksum: false)
+    export = build_export(checksum: "0" * 64, validate_checksum: false)
     path = export.download
     assert(File.exist?(path))
   end
