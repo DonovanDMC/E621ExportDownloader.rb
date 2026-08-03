@@ -49,9 +49,11 @@ module E621
       model.connection.execute("TRUNCATE #{model.quoted_table_name}") if truncate
       indexes.each_key { |name| model.connection.execute("DROP INDEX IF EXISTS #{name}") }
 
-      count = copy_csv(csv_path, chunk_bytes: chunk_bytes)
-
-      indexes.each_value { |ddl| model.connection.execute(ddl) }
+      count = begin
+        copy_csv(csv_path, chunk_bytes: chunk_bytes)
+      ensure
+        indexes.each_value { |ddl| model.connection.execute(ddl) }
+      end
       self.row_count = count
       count
     end

@@ -16,3 +16,5 @@ gem("sorbet", group: :development)
 gem("tapioca", require: false, group: %i[development test])
 
 gem("rails", "~> 7.1")
+
+gem("pg", "~> 1.6", group: :test)

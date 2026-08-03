@@ -10,6 +10,20 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: e621_export_downloader_test
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+        options: >-
+          --health-cmd "pg_isready -U postgres -d e621_export_downloader_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+        ports:
+          - 5432:5432
     steps:
       - uses: actions/checkout@v6
       - uses: ruby/setup-ruby@v1
@@ -17,3 +31,5 @@ jobs:
           ruby-version: .ruby-version
           bundler-cache: true
       - run: bundle exec rake test
+        env:
+          E621_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/e621_export_downloader_test
