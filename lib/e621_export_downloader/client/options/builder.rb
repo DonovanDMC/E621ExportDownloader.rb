@@ -13,6 +13,12 @@ module E621ExportDownloader
         sig { returns(T::Boolean) }
         attr_accessor(:validate_checksum)
 
+        sig { returns(Integer) }
+        attr_accessor(:retries)
+
+        sig { returns(Numeric) }
+        attr_accessor(:retry_delay)
+
         sig { params(parsers: Options::Parsers).returns(Options::Parsers) }
         attr_writer(:parsers)
 
@@ -21,6 +27,8 @@ module E621ExportDownloader
           @cache             = T.let(defaults.cache, T::Boolean)
           @validate_checksum = T.let(defaults.validate_checksum, T::Boolean)
           @parsers           = T.let(defaults.parsers, Options::Parsers)
+          @retries           = T.let(defaults.retries, Integer)
+          @retry_delay       = T.let(defaults.retry_delay, Numeric)
         end
 
         sig { params(block: T.nilable(T.proc.params(arg0: Builder::Parsers).void)).returns(Options::Parsers) }

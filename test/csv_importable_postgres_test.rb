@@ -3,6 +3,7 @@
 require("minitest/autorun")
 require("tempfile")
 require("active_record")
+require("active_support/notifications")
 require("e621_export_downloader")
 require("e621/csv_importable")
 require("e621/row_count")
@@ -48,6 +49,43 @@ class CsvImportablePostgresTest < Minitest::Test
 
     assert_match(/COPY|missing data|extra data|invalid input/i, error.message)
     assert_index_exists
+  end
+
+  def test_recreate_indexes_instruments_create_index_notification_per_index
+    events = []
+    callback = ->(_name, _start, _finish, _id, payload) { events << payload }
+
+    ActiveSupport::Notifications.subscribed(callback, "create_index.e621_export_downloader") do
+      CsvImportablePostgresTestModel.import_from_csv(csv_file(successful_csv), truncate: true, recreate_indexes: true, chunk_bytes: 8)
+    end
+
+    assert_equal(1, events.size)
+    assert_equal("import_index_test_tags", events.first[:table])
+    assert_equal(INDEX_NAME, events.first[:index])
+  end
+
+  def test_import_from_csv_instruments_truncate_drop_index_and_copy_notifications
+    truncate_events = []
+    drop_index_events = []
+    copy_events = []
+    subscriptions = [
+      ActiveSupport::Notifications.subscribe("truncate.e621_export_downloader") { |*, payload| truncate_events << payload },
+      ActiveSupport::Notifications.subscribe("drop_index.e621_export_downloader") { |*, payload| drop_index_events << payload },
+      ActiveSupport::Notifications.subscribe("copy.e621_export_downloader") { |*, payload| copy_events << payload },
+    ]
+
+    CsvImportablePostgresTestModel.import_from_csv(csv_file(successful_csv), truncate: true, recreate_indexes: true, chunk_bytes: 8)
+
+    assert_equal(1, truncate_events.size)
+    assert_equal("import_index_test_tags", truncate_events.first[:table])
+
+    assert_equal(1, drop_index_events.size)
+    assert_equal(INDEX_NAME, drop_index_events.first[:index])
+
+    assert_equal(1, copy_events.size)
+    assert_equal(2, copy_events.first[:rows])
+  ensure
+    subscriptions&.each { |s| ActiveSupport::Notifications.unsubscribe(s) }
   end
 
   private

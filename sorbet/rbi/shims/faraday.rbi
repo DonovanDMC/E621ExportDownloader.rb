@@ -1,6 +1,12 @@
 # typed: true
 
 module Faraday
+  class Error < StandardError; end
+  class ServerError < Error; end
+  class ConnectionFailed < Error; end
+  class TimeoutError < ServerError; end
+  class SSLError < Error; end
+
   class Request
     sig { returns(Symbol) }
     def http_method; end

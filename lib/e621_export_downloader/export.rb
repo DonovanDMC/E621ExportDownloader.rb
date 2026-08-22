@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 # typed: strict
 
+require("active_support/notifications")
 require("csv")
 require("date")
 require("digest")
@@ -44,6 +45,14 @@ module E621ExportDownloader
       true
     end
 
+    # Instruments "download.e621_export_downloader" (payload: {type:, file_size:,
+    # validate_checksum:}) around the actual network fetch — not the cached-file
+    # early return above, so a subscriber only ever sees this fire for a real
+    # download. Any error (a failed response, a checksum mismatch, exhausted
+    # retries, ...) propagates normally; ActiveSupport::Notifications still
+    # publishes the event when the block raises, with the exception attached
+    # to the payload, so a subscriber doesn't need its own rescue to notice a
+    # failed download.
     sig { params(block: T.nilable(T.proc.params(received: Integer, total: Integer).void)).returns(String) }
     def download(&block)
       raise(ResolveError, "Export #{type.serialize} does not exist") unless exists?
@@ -55,33 +64,9 @@ module E621ExportDownloader
       client.debug("downloading export", header: ["export:#{type.serialize}"])
 
       FileUtils.mkdir_p(Constants::TEMP_DIR)
-      digest = T.let(client.options.validate_checksum ? Digest::SHA256.new : nil, T.nilable(Digest::SHA256))
-      File.open(file_path, "wb") do |file|
-        inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 16)
-
-        res = client.connection.get(data.url) do |req|
-          req.options.on_data = proc do |chunk, received|
-            digest&.update(chunk)
-            decompressed = inflater.inflate(chunk)
-            file.write(decompressed) if decompressed && !decompressed.empty?
-            block.call(received, data.file_size) if block
-          end
-        end
-
-        file.write(inflater.finish)
-        inflater.close
-        file.close
-
-        unless res.success?
-          raise(ResolveError, "Failed to download export #{type.serialize}: #{res.status} #{res.reason_phrase}")
-        end
-
-        if digest && digest.hexdigest != data.checksum
-          raise(ResolveError, "Checksum mismatch for export #{type.serialize}")
-        end
-      rescue # rubocop:disable Style/RescueStandardError
-        FileUtils.rm_f(file_path)
-        raise
+      payload = { type: type.serialize, file_size: data.file_size, validate_checksum: client.options.validate_checksum }
+      ActiveSupport::Notifications.instrument("download.e621_export_downloader", payload) do
+        client.with_retries(header: ["export:#{type.serialize}"]) { perform_download(&block) }
       end
 
       @downloaded = true
@@ -91,7 +76,8 @@ module E621ExportDownloader
 
     sig { returns(T::Boolean) }
     def exists?
-      result = client.connection.head(data.url).success?
+      res = client.with_retries(header: ["export:#{type.serialize}"]) { client.connection.head(data.url) }
+      result = res.success?
       client.debug("checked export existence: #{result}", header: ["export:#{type.serialize}"])
       result
     end
@@ -121,6 +107,38 @@ module E621ExportDownloader
     end
 
     private
+
+    sig { params(block: T.nilable(T.proc.params(received: Integer, total: Integer).void)).void }
+    def perform_download(&block)
+      digest = T.let(client.options.validate_checksum ? Digest::SHA256.new : nil, T.nilable(Digest::SHA256))
+      File.open(file_path, "wb") do |file|
+        inflater = Zlib::Inflate.new(Zlib::MAX_WBITS + 16)
+
+        res = client.connection.get(data.url) do |req|
+          req.options.on_data = proc do |chunk, received|
+            digest&.update(chunk)
+            decompressed = inflater.inflate(chunk)
+            file.write(decompressed) if decompressed && !decompressed.empty?
+            block.call(received, data.file_size) if block
+          end
+        end
+
+        file.write(inflater.finish)
+        inflater.close
+        file.close
+
+        unless res.success?
+          raise(ResolveError, "Failed to download export #{type.serialize}: #{res.status} #{res.reason_phrase}")
+        end
+
+        if digest && digest.hexdigest != data.checksum
+          raise(ResolveError, "Checksum mismatch for export #{type.serialize}")
+        end
+      rescue # rubocop:disable Style/RescueStandardError
+        FileUtils.rm_f(file_path)
+        raise
+      end
+    end
 
     sig { returns(String) }
     def format_date

@@ -25,11 +25,13 @@ client = E621ExportDownloader::Client.new
 client.config do |c|
   c.cache = true              # keep export files after reading, defaults to false
   c.validate_checksum = true  # verify the downloaded file against the API-provided checksum, defaults to false
+  c.retries = 3               # number of times to retry a request after a transient network error (DNS failure, connection reset, timeout, ...), defaults to 3
+  c.retry_delay = 1           # base delay in seconds between retries, multiplied by the attempt number, defaults to 1
 end
 
 # or pass an Options struct directly
 client = E621ExportDownloader::Client.new(
-  E621ExportDownloader::Client::Options.new(cache: true, validate_checksum: true)
+  E621ExportDownloader::Client::Options.new(cache: true, validate_checksum: true, retries: 3, retry_delay: 1)
 )
 
 # get the export for a type — resolves the latest available export from the e621 API
@@ -211,6 +213,29 @@ require("e621_export_downloader/serializers/active_job")
 
 ActiveJob::Serializers.add_serializers(E621ExportDownloader::Serializers::ActiveJob)
 ```
+
+## Notifications
+
+The gem instruments [`ActiveSupport::Notifications`](https://api.rubyonrails.org/classes/ActiveSupport/Notifications.html) events around its major operations, so you can observe/track progress without passing callback params through every call site:
+
+| Event                                | Fired around                                          | Payload                                              |
+| ------------------------------------- | ------------------------------------------------------ | ----------------------------------------------------- |
+| `download.e621_export_downloader`     | `Export#download`'s network fetch (not a cache hit)     | `type`, `file_size`, `validate_checksum`; on failure, `exception`/`exception_object` (standard `ActiveSupport::Notifications` behavior) are set |
+| `retry.e621_export_downloader`        | Each retried attempt in `Client#with_retries`           | `header`, `attempt`, `error`, `message`, `delay` — not fired for the final, re-raised failure |
+| `truncate.e621_export_downloader`     | `import_from_csv`'s `TRUNCATE`, if `truncate: true`     | `table`                                                |
+| `drop_index.e621_export_downloader`   | Each dropped index, if `recreate_indexes: true`         | `table`, `index`                                       |
+| `copy.e621_export_downloader`         | The `COPY` itself                                       | `table`; `rows` once it finishes                       |
+| `create_index.e621_export_downloader` | Each rebuilt index, if `recreate_indexes: true`          | `table`, `index`                                       |
+
+```ruby
+require("active_support/notifications")
+
+ActiveSupport::Notifications.subscribe("create_index.e621_export_downloader") do |*, payload|
+  puts("rebuilt #{payload[:index]} on #{payload[:table]}")
+end
+```
+
+`create_index`/`drop_index` are what you want for a live "N of M indexes done" progress counter — Postgres itself only exposes progress for whichever *one* index is currently mid-build (`pg_stat_progress_create_index`), not how many of a batch have finished.
 
 ## Contributing
 

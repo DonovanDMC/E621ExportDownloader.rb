@@ -40,6 +40,8 @@ module E621ExportDownloader
       const(:cache, T::Boolean, default: false)
       const(:validate_checksum, T::Boolean, default: false)
       const(:parsers, Parsers, default: Parsers.defaults)
+      const(:retries, Integer, default: 3)
+      const(:retry_delay, Numeric, default: 1)
     end
   end
 end

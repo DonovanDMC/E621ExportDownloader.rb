@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.0.20] - 2026-08-22
+
+### Added
+- Instrument ActiveSupport::Notifications events around the gem's major operations, so callers can observe/track progress without new callback params: `truncate.e621_export_downloader`, `drop_index.e621_export_downloader`, `copy.e621_export_downloader`, and `create_index.e621_export_downloader` (`import_from_csv`'s truncate/index-drop/COPY/index-rebuild phases — `create_index` in particular enables a live "N of M indexes done" progress counter, since Postgres itself only exposes progress for whichever *one* index is currently mid-build); `download.e621_export_downloader` (`Export#download`'s network fetch, including the exception on a failed download); `retry.e621_export_downloader` (`Client#with_retries`, once per retried attempt)
+
 ## [0.0.19] - 2026-08-03
 
 _0.0.19_

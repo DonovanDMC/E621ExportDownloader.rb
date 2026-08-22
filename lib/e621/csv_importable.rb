@@ -1,6 +1,8 @@
 # frozen_string_literal: true
 # typed: true
 
+require("active_support/notifications")
+
 module E621
   module CsvImportable
     extend(T::Sig)
@@ -34,6 +36,21 @@ module E621
     # Physical-storage policy (UNLOGGED) and session tuning
     # (maintenance_work_mem, max_parallel_maintenance_workers, ...) are the
     # caller's responsibility — set them around this call.
+    #
+    # Every phase below instruments an ActiveSupport::Notifications event
+    # (payload always includes at least table:) rather than accepting
+    # callback params directly, so any number of callers can subscribe
+    # without this method's signature having to grow one param per phase
+    # someone wants to observe:
+    #   "truncate.e621_export_downloader"     — around the TRUNCATE, if truncate: true
+    #   "drop_index.e621_export_downloader"   — once per dropped index, payload also has index:
+    #   "copy.e621_export_downloader"         — around the COPY itself, payload also gets rows: once it finishes
+    #   "create_index.e621_export_downloader" — once per rebuilt index, payload also has index:
+    # A subscriber wanting a live "N of M indexes done" progress counter
+    # should use create_index (or drop_index, for the teardown half) —
+    # Postgres itself only exposes progress for whichever *one* index is
+    # currently mid-build, via pg_stat_progress_create_index, not how many
+    # of a batch have finished.
     sig do
       params(
         csv_path:         String,
@@ -46,13 +63,27 @@ module E621
       model = T.unsafe(self)
       indexes = recreate_indexes ? secondary_index_definitions : {}
 
-      model.connection.execute("TRUNCATE #{model.quoted_table_name}") if truncate
-      indexes.each_key { |name| model.connection.execute("DROP INDEX IF EXISTS #{name}") }
+      if truncate
+        ActiveSupport::Notifications.instrument("truncate.e621_export_downloader", table: model.table_name) do
+          model.connection.execute("TRUNCATE #{model.quoted_table_name}")
+        end
+      end
+      indexes.each_key do |name|
+        ActiveSupport::Notifications.instrument("drop_index.e621_export_downloader", table: model.table_name, index: name) do
+          model.connection.execute("DROP INDEX IF EXISTS #{name}")
+        end
+      end
 
       count = begin
-        copy_csv(csv_path, chunk_bytes: chunk_bytes)
+        ActiveSupport::Notifications.instrument("copy.e621_export_downloader", table: model.table_name) do |payload|
+          copy_csv(csv_path, chunk_bytes: chunk_bytes).tap { |rows| payload[:rows] = rows }
+        end
       ensure
-        indexes.each_value { |ddl| model.connection.execute(ddl) }
+        indexes.each do |name, ddl|
+          ActiveSupport::Notifications.instrument("create_index.e621_export_downloader", table: model.table_name, index: name) do
+            model.connection.execute(ddl)
+          end
+        end
       end
       self.row_count = count
       count
