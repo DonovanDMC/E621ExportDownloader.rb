@@ -3,7 +3,7 @@
 
 require("active_record")
 
-module E621
+class E621
   class RowCount < ActiveRecord::Base
     extend(T::Sig)
 

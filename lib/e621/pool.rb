@@ -4,7 +4,7 @@
 require("active_record")
 require_relative("csv_importable")
 
-module E621
+class E621
   class Pool < ActiveRecord::Base
     extend(T::Sig)
     extend(E621::CsvImportable)

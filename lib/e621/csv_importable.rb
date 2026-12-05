@@ -3,7 +3,7 @@
 
 require("active_support/notifications")
 
-module E621
+class E621
   module CsvImportable
     extend(T::Sig)
 
